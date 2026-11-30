@@ -709,8 +709,8 @@ function drawUnit(ctx, x, y, c, strip, color) {
   ctx.setLineDash([]);
 }
 
-function drawChar(ctx, ch, x, y, c, ink) {
-  ctx.font = `${c * 0.8}px ${KAI}`;
+function drawChar(ctx, ch, x, y, c, ink, font = KAI) {
+  ctx.font = `${c * 0.8}px ${font}`;
   ctx.fillStyle = ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -872,6 +872,29 @@ function drawGlyph(ctx, ch, x, y, c, ink) {
   else drawChar(ctx, ch, x, y, c, ink);
 }
 
+// 硬筆字型（霞鶩文楷《國語小字典》字子集，只有網站與離線版有）。
+// 字型的每個分檔各管一段字碼，該字的分檔已載入才用字型畫，否則改用筆順外框，避免畫成系統字型。
+const PEN = '"Shengzi Pen"';
+let penFaces = null;
+function penFace(ch) {
+  if (!penFaces) {
+    penFaces = new Map();
+    for (const f of document.fonts || []) {
+      if (f.family.replace(/"/g, '') !== 'Shengzi Pen') continue;
+      for (const r of f.unicodeRange.split(',')) {
+        const [a, b = a] = r.trim().slice(2).split('-').map(h => parseInt(h, 16));
+        for (let cp = a; cp <= b; cp++) penFaces.set(cp, f);
+      }
+    }
+  }
+  return penFaces.get(ch.codePointAt(0));
+}
+
+function drawPen(ctx, ch, x, y, c, ink) {
+  if (penFace(ch)?.status === 'loaded') drawChar(ctx, ch, x, y, c, ink, PEN);
+  else drawGlyph(ctx, ch, x, y, c, ink);
+}
+
 // 直排的區塊名稱，每個字右邊附小注音
 function drawLabel(ctx, text, zys, x, y, w, h, c, ink) {
   const chars = [...text];
@@ -947,13 +970,13 @@ function drawBookPage(ctx, o, g, pageIdx, s) {
           drawStrokes(ctx, strokes, px, py, g.b, i + 1, MODEL_INK, ORDER_INK);
         });
       } else {
-        // 硬筆字、描寫、練習：田字格
+        // 硬筆字、描寫、練習：田字格。硬筆字與描寫用硬筆字型
         for (let r = 0; r < rows; r++) {
           const ry = y + r * c;
           drawUnit(ctx, x, ry, c, g.strip, color);
           if (!it || sec.id === 'practice') continue;
           const ink = sec.id === 'pen' ? MODEL_INK : TRACE_INK;
-          drawGlyph(ctx, it.ch, x, ry, c, ink);
+          drawPen(ctx, it.ch, x, ry, c, ink);
           if (g.strip && it.use) drawZhuyin(ctx, it.use, x, ry, c, g.strip, ink);
         }
       }
@@ -1148,6 +1171,7 @@ async function ensureFonts() {
   const o = readOpts();
   const text = o.text + o.title + '國姓名日期第頁生字練習部首總筆畫順硬描寫ˊˇˋ˙' + resolved.map(r => (r.use || '') + (r.info?.rad || '')).join('');
   try { await document.fonts.load(`40px "LXGW WenKai TC"`, text); } catch (e) {}
+  if (o.tpl === 'book') try { await document.fonts.load(`40px ${PEN}`, o.text); } catch (e) {}
 }
 
 let timer = 0;

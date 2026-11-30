@@ -26,11 +26,13 @@
 ```
 src/shengzi.html        唯一的頁面原始碼。功能修改都在這裡
 src/zhuyin-font.css     霞鶩文楷 TC 子集（注音符號＋頁首固定字），由 tools/data.py 產生
-tools/data.py           產生 docs/strokes/ 與 src/zhuyin-font.css（需 npm）
+src/pen-font.css        硬筆字型（霞鶩文楷《國語小字典》字子集）的 @font-face，指向 docs/fonts/pen-*.woff2
+tools/data.py           產生 docs/strokes/、docs/fonts/、src/zhuyin-font.css、src/pen-font.css（需 npm）
 tools/build.py          由 src/ 組出 docs/index.html、docs/sw.js、docs/shengzi-offline.zip
 tools/check.py          端到端測試：網站連線、網站斷網（service worker）、單一檔離線版
 docs/data/              教育部《國語小字典》原始壓縮檔，不可修改
 docs/strokes/s*.json    筆順資料，依字碼 % 200 分成 200 個檔。每筆 [外框路徑, 起筆x, 起筆y, [運筆路線 x0,y0,x1,y1…]]，1024 方框座標
+docs/fonts/pen-*.woff2  硬筆字型分檔（85 檔、約 1.8 MB），依上游分檔切，頁面只下載用到的分檔
 docs/vendor/            jsPDF 2.5.1（本地副本，不用 CDN）
 docs/icons/, docs/manifest.webmanifest   PWA 圖示與設定
 ```
@@ -70,7 +72,7 @@ python3 tools/check.py      # 3. 三項測試都要 [OK]（需要 Chrome；路�
 9. **兩種版型**：「田字格練習簿」（原本的，每字一行）與「生字簿（範例式）」（參照市售國語生字簿，每字一欄）。生字簿由上而下：生字＋注音、部首＋總筆畫、筆順展示（逐筆累加、新筆畫紅色）、硬筆字、描寫練習 3 列、生字練習 2 列，最右一欄是附注音的區塊名稱。除生字列外各區塊可勾選；區塊高度比例在 `BOOK` 常數，取自範例照片。
    - 部首與總筆畫讀《國語小字典》原檔的「部首」「總筆畫數」欄（4,311 字全有）。部首是字典寫法（「你」→「人」、「這」→「辵」）。部首讀音取字典該字最常見讀音，字典沒收或讀音不對的部首寫在 `RADICAL_ZY`。
    - 筆順展示與 `STROKE_ORDER` 開關無關（使用者明確要求這個版型要有筆順）。
-   - 硬筆字與描寫列目前也用筆順外框（標準楷書）畫，因為網站只內嵌霞鶩文楷的注音子集，用字型會在各裝置變成不同的系統字型。
+   - 硬筆字與描寫列用硬筆字型 `"Shengzi Pen"`（霞鶩文楷 TC 的《國語小字典》字子集，涵蓋 4,228／4,311 字，使用者 2026-11-30 選定）。網站與 PWA 從 `docs/fonts/` 載入並由 service worker 快取；單一檔離線版內嵌成 data URI（約多 2.4 MB）。`penFace()` 依字型的 unicode-range 判斷該字的分檔是否已載入，沒有就改用筆順外框，避免畫成系統字型。claude.ai 版沒有這些檔案，一律用筆順外框。
 
 ## 資料來源與授權
 
@@ -87,7 +89,6 @@ python3 tools/check.py      # 3. 三項測試都要 [OK]（需要 Chrome；路�
 - [ ] **GitHub Pages 尚未確認開啟**：需要使用者在 Settings → Pages 選 `main` + `/docs`。session 的 GitHub 代理不允許 Pages API。
 - [ ] **iPhone 實測未做**：加入主畫面後「下載 PDF」與「直接列印」是否可用。若不行，考慮改成開啟 PDF 預覽，再用分享選單列印。
 - [ ] **筆畫多的字序號擁擠**：例如「學」16 畫配 20 mm 格。曾提議筆畫超過約 12 畫時自動放大範字格，使用者尚未決定。
-- [ ] **生字簿版型的硬筆字字型**：若要真正的硬筆字體，可內嵌霞鶩文楷 TC 的《國語小字典》字子集（實測 4,228／4,311 字、約 1.6 MB woff2），會讓網站與離線版各大約 1.6 MB。使用者尚未決定。
 - [ ] claude.ai 上有一份舊的 artifact 版本（字典仍用轉換後的 JSON），以 GitHub 網站為主。使用者尚未決定是否同步或刪除。
 - 已知限制：沙箱環境無法測試 Safari/WebKit，只能測 Chrome。iOS 相容性要靠使用者回報。
 

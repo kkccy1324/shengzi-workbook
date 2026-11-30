@@ -51,8 +51,9 @@ async def check_page(pg, errs, label):
     size = os.path.getsize(await (await dl.value).path())
     pages = int(re.search(r'(\d+) 頁', status).group(1))
     printed = len(re.findall(rb'/Type\s*/Page\b', await pg.pdf(prefer_css_page_size=True)))
-    book_ok = pages == 2 and '子16' in info and size > 10000 and printed == pages and not errs
-    print(f'[{"OK" if book_ok else "FAIL"}] {label} 生字簿: pdf={size}B print={printed}/{pages}頁 部首筆畫={info} errors={errs}')
+    pen = await pg.evaluate("penFace('學')?.status || 'none'")
+    book_ok = pages == 2 and '子16' in info and pen == 'loaded' and size > 10000 and printed == pages and not errs
+    print(f'[{"OK" if book_ok else "FAIL"}] {label} 生字簿: pdf={size}B print={printed}/{pages}頁 部首筆畫={info} 硬筆字型={pen} errors={errs}')
     await pg.locator('label:has(#tpl-grid)').click()
     await pg.wait_for_timeout(500)
     return ok and book_ok
