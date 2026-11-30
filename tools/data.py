@@ -21,7 +21,7 @@ DICT_ZIP = os.path.join(ROOT, 'docs', 'data', 'dict_mini_2019_20260929.zip')
 STROKE_PKG = 'zh-stroke-data@0.0.75'
 FONT_PKG = 'lxgw-wenkai-tc-webfont@1.2.0'
 SHARDS = 200
-FONT_TEXT = '姓名日期家長簽名第頁國語生字練習產生器0123456789/ '
+FONT_TEXT = '姓名日期家長簽名第頁國語生字練習產生器部首總筆畫順硬描寫0123456789/ '
 
 
 def dict_chars():
