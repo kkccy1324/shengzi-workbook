@@ -40,7 +40,23 @@ async def check_page(pg, errs, label):
     printed = len(re.findall(rb'/Type\s*/Page\b', await pg.pdf(prefer_css_page_size=True)))
     ok = state == 'ready' and chips == 7 and size > 10000 and printed == pages and not errs
     print(f'[{"OK" if ok else "FAIL"}] {label}: dict={state} chars={chips} pdf={size}B print={printed}/{pages}頁 status={status} errors={errs}')
-    return ok
+
+    # 生字簿版型：7 個字每頁 5 字 → 2 頁；部首與筆畫要從字典讀到（「學」16 畫、部首「子」）
+    await pg.locator('label:has(#tpl-book)').click()
+    await pg.wait_for_timeout(1500)
+    status = (await pg.locator('#status').inner_text()).replace('\n', ' | ')
+    info = await pg.evaluate("resolved.map(r => r.info ? r.info.rad + r.info.total : '-').join(' ')")
+    async with pg.expect_download(timeout=30000) as dl:
+        await pg.locator('#pdf').click()
+    size = os.path.getsize(await (await dl.value).path())
+    pages = int(re.search(r'(\d+) 頁', status).group(1))
+    printed = len(re.findall(rb'/Type\s*/Page\b', await pg.pdf(prefer_css_page_size=True)))
+    pen = await pg.evaluate("penFace('學')?.status || 'none'")
+    book_ok = pages == 2 and '子16' in info and pen == 'loaded' and size > 10000 and printed == pages and not errs
+    print(f'[{"OK" if book_ok else "FAIL"}] {label} 生字簿: pdf={size}B print={printed}/{pages}頁 部首筆畫={info} 硬筆字型={pen} errors={errs}')
+    await pg.locator('label:has(#tpl-grid)').click()
+    await pg.wait_for_timeout(500)
+    return ok and book_ok
 
 
 async def main():

@@ -9,6 +9,8 @@ Outputs:
                           Each stroke: [outline path, start x, start y, [x0, y0, x1, y1, …] track]
                           in a 1024 × 1024 box; the track is the pen route used for animation and checking.
   src/zhuyin-font.css     LXGW WenKai TC subset for bopomofo and fixed header text
+  docs/fonts/pen-*.woff2  LXGW WenKai TC subset for the dictionary characters (硬筆字 rows of the 生字簿 layout),
+  src/pen-font.css        split like the upstream package so a page only downloads the pieces it uses
 """
 import base64, glob, io, json, os, re, subprocess, tarfile, tempfile, zipfile
 
@@ -21,7 +23,7 @@ DICT_ZIP = os.path.join(ROOT, 'docs', 'data', 'dict_mini_2019_20260929.zip')
 STROKE_PKG = 'zh-stroke-data@0.0.75'
 FONT_PKG = 'lxgw-wenkai-tc-webfont@1.2.0'
 SHARDS = 200
-FONT_TEXT = '姓名日期家長簽名第頁國語生字練習產生器0123456789/ '
+FONT_TEXT = '姓名日期家長簽名第頁國語生字練習產生器部首總筆畫順硬描寫0123456789/ '
 
 
 def dict_chars():
@@ -95,6 +97,36 @@ def build_font(tmp):
     print('font faces:', len(faces))
 
 
+def build_pen_font(chars, tmp):
+    tgz = npm_pack(FONT_PKG, tmp)
+    need = set(map(ord, chars))
+    out = os.path.join(ROOT, 'docs', 'fonts')
+    os.makedirs(out, exist_ok=True)
+    for old in glob.glob(os.path.join(out, 'pen-*.woff2')):
+        os.remove(old)
+    faces = []
+    with tarfile.open(tgz) as tar:
+        for m in sorted(tar.getmembers(), key=lambda m: m.name):
+            hit = re.fullmatch(r'package/files/lxgwwenkaitc-regular-subset-(\d+)\.woff2', m.name)
+            if not hit:
+                continue
+            font = TTFont(io.BytesIO(tar.extractfile(m).read()))
+            have = set(font.getBestCmap()) & need
+            if not have:
+                continue
+            opts = subset.Options()
+            opts.flavor = 'woff2'
+            sub = subset.Subsetter(opts)
+            sub.populate(unicodes=have)
+            sub.subset(font)
+            name = f'pen-{hit.group(1)}.woff2'
+            font.save(os.path.join(out, name))
+            faces.append('@font-face{font-family:"Shengzi Pen";font-display:block;src:url(fonts/%s) format("woff2");unicode-range:%s}'
+                         % (name, ','.join('U+%x' % c for c in sorted(have))))
+    open(os.path.join(ROOT, 'src', 'pen-font.css'), 'w', encoding='utf-8').write('\n'.join(faces) + '\n')
+    print('pen font files:', len(faces))
+
+
 if __name__ == '__main__':
     import logging
     logging.getLogger('fontTools').setLevel(logging.ERROR)
@@ -102,3 +134,4 @@ if __name__ == '__main__':
         chars = dict_chars()
         build_strokes(chars, tmp)
         build_font(tmp)
+        build_pen_font(chars, tmp)

@@ -12,6 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, 'docs')
 SRC = os.path.join(ROOT, 'src', 'shengzi.html')
 FONT_CSS = os.path.join(ROOT, 'src', 'zhuyin-font.css')
+PEN_CSS = os.path.join(ROOT, 'src', 'pen-font.css')
 JSPDF = 'vendor/jspdf.umd.min.js'
 JSPDF_CDN = '<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>'
 SHARDS = 200
@@ -44,7 +45,7 @@ PWA_SCRIPT = '''<script>
   var msg = document.getElementById('offline-msg');
   if (!('serviceWorker' in navigator) || !msg) return;
   msg.hidden = false;
-  msg.textContent = '正在下載離線資料（約 17 MB），完成前請保持連線…';
+  msg.textContent = '正在下載離線資料（約 19 MB），完成前請保持連線…';
   navigator.serviceWorker.register('sw.js').catch(function () {
     msg.textContent = '這個瀏覽器無法啟用離線使用，連網時仍可正常使用。';
   });
@@ -98,13 +99,21 @@ def build_site(title, body, font):
     files = ['./', 'index.html', 'manifest.webmanifest', JSPDF, DICT_ZIP,
              'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']
     files += [f'strokes/s{i}.json' for i in range(SHARDS)]
+    files += pen_files(font)
     digest = hashlib.sha256()
     for f in files[1:]:
         digest.update(open(os.path.join(DOCS, f), 'rb').read())
     write('sw.js', SW % {'version': digest.hexdigest()[:12], 'files': json.dumps(files)})
 
 
+def pen_files(font):
+    return re.findall(r'url\((fonts/pen-\d+\.woff2)\)', font)
+
+
 def build_offline(title, body, font):
+    for f in pen_files(font):
+        b64 = base64.b64encode(open(os.path.join(DOCS, f), 'rb').read()).decode()
+        font = font.replace(f'url({f})', f'url(data:font/woff2;base64,{b64})')
     def data_tag(id_, text):
         return '<script type="application/json" id="%s">%s</script>' % (id_, text.replace('</', '<\\/'))
 
@@ -120,7 +129,7 @@ def build_offline(title, body, font):
 
 if __name__ == '__main__':
     title, body = split_source()
-    font = open(FONT_CSS, encoding='utf-8').read()
+    font = open(FONT_CSS, encoding='utf-8').read() + open(PEN_CSS, encoding='utf-8').read()
     build_site(title, body, font)
     build_offline(title, body, font)
     print('built docs/index.html, docs/sw.js, docs/shengzi-offline.zip')

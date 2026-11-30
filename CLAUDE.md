@@ -26,11 +26,13 @@
 ```
 src/shengzi.html        唯一的頁面原始碼。功能修改都在這裡
 src/zhuyin-font.css     霞鶩文楷 TC 子集（注音符號＋頁首固定字），由 tools/data.py 產生
-tools/data.py           產生 docs/strokes/ 與 src/zhuyin-font.css（需 npm）
+src/pen-font.css        硬筆字型（霞鶩文楷《國語小字典》字子集）的 @font-face，指向 docs/fonts/pen-*.woff2
+tools/data.py           產生 docs/strokes/、docs/fonts/、src/zhuyin-font.css、src/pen-font.css（需 npm）
 tools/build.py          由 src/ 組出 docs/index.html、docs/sw.js、docs/shengzi-offline.zip
 tools/check.py          端到端測試：網站連線、網站斷網（service worker）、單一檔離線版
 docs/data/              教育部《國語小字典》原始壓縮檔，不可修改
 docs/strokes/s*.json    筆順資料，依字碼 % 200 分成 200 個檔。每筆 [外框路徑, 起筆x, 起筆y, [運筆路線 x0,y0,x1,y1…]]，1024 方框座標
+docs/fonts/pen-*.woff2  硬筆字型分檔（85 檔、約 1.8 MB），依上游分檔切，頁面只下載用到的分檔
 docs/vendor/            jsPDF 2.5.1（本地副本，不用 CDN）
 docs/icons/, docs/manifest.webmanifest   PWA 圖示與設定
 ```
@@ -67,6 +69,10 @@ python3 tools/check.py      # 3. 三項測試都要 [OK]（需要 Chrome；路�
    列印也用同一批 A4 圖片，放在 `#print-root`，列印時只顯示它。「直接列印」按鈕會先等字型與筆順載入；用瀏覽器選單或 Ctrl+P 列印時，由 `beforeprint` 依目前設定同步補畫，避免印出空白頁或舊內容。瀏覽器若不採用零邊界，圖片會等比縮小放進一頁（`max-height: 100vh`）。
 7. **一份原始碼產出三種版本**：claude.ai 版（使用 `downloads` 能力下載）、GitHub Pages PWA、單一檔離線版（所有資料內嵌在 `<script type="application/json">` 和 base64 的原始 zip）。頁面用 `OFFLINE`（有沒有內嵌資料）和 `CAN_PRINT`（不在 iframe 裡）判斷執行環境。
 8. **手機版面**：寬度小於 900px 時用「設定／預覽」切換分頁。早期使用者回報「看不到預覽」，原因是預覽排在很長的設定面板下方。
+9. **兩種版型**：「田字格練習簿」（原本的，每字一行）與「生字簿（範例式）」（參照市售國語生字簿，每字一欄）。生字簿由上而下：生字＋注音、部首＋總筆畫、筆順展示（逐筆累加、新筆畫紅色）、硬筆字、描寫練習 3 列、生字練習 2 列，最右一欄是附注音的區塊名稱。除生字列外各區塊可勾選；區塊高度比例在 `BOOK` 常數，取自範例照片。
+   - 部首與總筆畫讀《國語小字典》原檔的「部首」「總筆畫數」欄（4,311 字全有）。部首是字典寫法（「你」→「人」、「這」→「辵」）。部首讀音取字典該字最常見讀音，字典沒收或讀音不對的部首寫在 `RADICAL_ZY`。
+   - 筆順展示與 `STROKE_ORDER` 開關無關（使用者明確要求這個版型要有筆順）。
+   - 硬筆字與描寫列用硬筆字型 `"Shengzi Pen"`（霞鶩文楷 TC 的《國語小字典》字子集，涵蓋 4,228／4,311 字，使用者 2026-11-30 選定）。網站與 PWA 從 `docs/fonts/` 載入並由 service worker 快取；單一檔離線版內嵌成 data URI（約多 2.4 MB）。`penFace()` 依字型的 unicode-range 判斷該字的分檔是否已載入，沒有就改用筆順外框，避免畫成系統字型。claude.ai 版沒有這些檔案，一律用筆順外框。
 
 ## 資料來源與授權
 
@@ -97,3 +103,4 @@ python3 tools/check.py      # 3. 三項測試都要 [OK]（需要 Chrome；路�
 7. 為了讓 iPhone 也能離線，改成 GitHub Pages PWA
 8. 字典改為瀏覽器直接讀取教育部原始檔（授權考量）
 9. 筆順動畫與互動練習（筆順資料加入完整運筆路線）
+10. 生字簿（範例式）版型：部首、總筆畫、筆順展示、硬筆字、描寫區、練習區

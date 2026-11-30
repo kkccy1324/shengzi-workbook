@@ -73,6 +73,7 @@ textarea:focus-visible, input:focus-visible, select:focus-visible, button:focus-
 .seg label:has(input:checked) { background: var(--accent-soft); color: var(--ink); font-weight: 700; }
 .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
 .check { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 .check input { width: 17px; height: 17px; accent-color: var(--accent); }
 .btn {
   font: inherit; font-weight: 700; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 11px 14px; cursor: pointer; font-size: 15px;
@@ -218,6 +219,26 @@ dialog.practice::backdrop { background: rgba(0, 0, 0, 0.45); }
       </div>
 
       <div class="field">
+        <span class="label">版型</span>
+        <div class="seg">
+          <label><input type="radio" name="tpl" value="grid" id="tpl-grid" checked>田字格練習簿</label>
+          <label><input type="radio" name="tpl" value="book" id="tpl-book">生字簿（範例式）</label>
+        </div>
+        <p class="hint" id="tpl-hint"></p>
+      </div>
+
+      <div class="field" id="book-field" hidden>
+        <span class="label">包含區塊</span>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="b-radical" checked>部首與總筆畫</label>
+          <label class="check"><input type="checkbox" id="b-order" checked>筆順展示</label>
+          <label class="check"><input type="checkbox" id="b-pen" checked>硬筆字</label>
+          <label class="check"><input type="checkbox" id="b-trace" checked>描寫練習（3 列）</label>
+          <label class="check"><input type="checkbox" id="b-practice" checked>生字練習（2 列）</label>
+        </div>
+      </div>
+
+      <div class="field" id="dir-field">
         <span class="label">排列方式</span>
         <div class="seg">
           <label><input type="radio" name="dir" value="v" id="dir-v" checked>直式・由右而左</label>
@@ -225,7 +246,7 @@ dialog.practice::backdrop { background: rgba(0, 0, 0, 0.45); }
         </div>
       </div>
 
-      <div class="row2">
+      <div class="row2" id="size-row">
         <div class="field">
           <label class="label" for="size">格子大小</label>
           <select id="size">
@@ -244,7 +265,7 @@ dialog.practice::backdrop { background: rgba(0, 0, 0, 0.45); }
         </div>
       </div>
 
-      <div class="field">
+      <div class="field" id="tmode-field">
         <span class="label">描紅方式</span>
         <div class="seg">
           <label><input type="radio" name="tmode" value="custom" id="t-custom" checked>自訂格數</label>
@@ -282,6 +303,7 @@ dialog.practice::backdrop { background: rgba(0, 0, 0, 0.45); }
           <label><input type="radio" name="color" value="green" id="c-green" checked><span class="dot" style="background:#3c9468"></span>綠</label>
           <label><input type="radio" name="color" value="red" id="c-red"><span class="dot" style="background:#cf5d55"></span>紅</label>
           <label><input type="radio" name="color" value="gray" id="c-gray"><span class="dot" style="background:#8a8f8c"></span>灰</label>
+          <label><input type="radio" name="color" value="blue" id="c-blue"><span class="dot" style="background:#2f6fbd"></span>藍</label>
         </div>
       </div>
 
@@ -325,7 +347,7 @@ dialog.practice::backdrop { background: rgba(0, 0, 0, 0.45); }
 <script>
 const $ = id => document.getElementById(id);
 const PAGE = { w: 210, h: 297, m: 12, head: 24, foot: 8 };
-const GRID_COLORS = { green: '#3c9468', red: '#cf5d55', gray: '#8a8f8c' };
+const GRID_COLORS = { green: '#3c9468', red: '#cf5d55', gray: '#8a8f8c', blue: '#2f6fbd' };
 const MODEL_INK = '#1a1a1a';
 const TRACE_INK = '#bfc3c1';
 const KAI = '"LXGW WenKai TC","BiauKai","DFKai-SB","KaiTi",serif';
@@ -496,12 +518,26 @@ function dictTokens(text) {
     HAN.test(seg[0]) && /[ㄅ-ㄯ˙]/.test(seg[1] || '') ? [seg[0], normZy(seg.slice(1))] : [null, seg]);
 }
 
+// 部首的讀音：字典裡沒有單獨收錄的部首（如「宀」「辵」），以及字典最常見讀音不是部首名稱的（如「長」「子」）
+const RADICAL_ZY = {
+  丨: 'ㄍㄨㄣˇ', 丶: 'ㄓㄨˇ', 丿: 'ㄆㄧㄝˇ', 亅: 'ㄐㄩㄝˊ', 亠: 'ㄊㄡˊ', 儿: 'ㄖㄣˊ', 冂: 'ㄐㄩㄥ', 冖: 'ㄇㄧˋ',
+  冫: 'ㄅㄧㄥ', 凵: 'ㄎㄢˇ', 勹: 'ㄅㄠ', 匕: 'ㄅㄧˇ', 匚: 'ㄈㄤ', 匸: 'ㄒㄧˋ', 卩: 'ㄐㄧㄝˊ', 厂: 'ㄏㄢˇ',
+  厶: 'ㄙ', 囗: 'ㄨㄟˊ', 夊: 'ㄙㄨㄟ', 宀: 'ㄇㄧㄢˊ', 尢: 'ㄨㄤ', 尸: 'ㄕ', 屮: 'ㄔㄜˋ', 巛: 'ㄔㄨㄢ',
+  幺: 'ㄧㄠ', 廴: 'ㄧㄣˇ', 廾: 'ㄍㄨㄥˇ', 弋: 'ㄧˋ', 彐: 'ㄐㄧˋ', 彡: 'ㄕㄢ', 彳: 'ㄔˋ', 攴: 'ㄆㄨ',
+  无: 'ㄨˊ', 气: 'ㄑㄧˋ', 爻: 'ㄧㄠˊ', 爿: 'ㄑㄧㄤˊ', 疋: 'ㄕㄨ', 疒: 'ㄋㄜˋ', 癶: 'ㄅㄛ', 禸: 'ㄖㄡˊ',
+  糸: 'ㄇㄧˋ', 缶: 'ㄈㄡˇ', 网: 'ㄨㄤˇ', 聿: 'ㄩˋ', 艮: 'ㄍㄣˋ', 艸: 'ㄘㄠˇ', 虍: 'ㄏㄨ', 虫: 'ㄔㄨㄥˊ',
+  襾: 'ㄧㄚˋ', 豕: 'ㄕˇ', 豸: 'ㄓˋ', 辵: 'ㄔㄨㄛˋ', 釆: 'ㄅㄧㄢˋ', 阜: 'ㄈㄨˋ', 隶: 'ㄉㄞˋ', 隹: 'ㄓㄨㄟ',
+  殳: 'ㄕㄨ', 髟: 'ㄅㄧㄠ', 鬯: 'ㄔㄤˋ', 鬲: 'ㄌㄧˋ', 鹵: 'ㄌㄨˇ', 長: 'ㄔㄤˊ', 子: 'ㄗˇ',
+};
+
 function buildDict(rows) {
+  const meta = new Map();
   const readings = new Map();
   const freq = new Map();
   const bigram = new Map();
   const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
-  for (const { A: ch, E: rawZy, F: expl } of rows) {
+  for (const { A: ch, B: rad, C: total, E: rawZy, F: expl } of rows) {
+    if (ch && rad && !meta.has(ch)) meta.set(ch, { rad, total: Number(total) || 0 });
     if (!ch || !rawZy) continue;
     const zy = normZy(rawZy);
     const seq = dictTokens(expl);
@@ -549,14 +585,20 @@ function buildDict(rows) {
   return {
     readings: ch => ordered.get(ch) || null,
     ctxReading: (ch, word) => ctx.get(ch)?.get(word) || null,
+    // 部首（字典寫法，如「你」→「人」）、部首讀音、總筆畫數
+    info: ch => {
+      const m = meta.get(ch);
+      return m ? { ...m, radZy: RADICAL_ZY[m.rad] || ordered.get(m.rad)?.[0].zy || '' } : null;
+    },
   };
 }
 
 function resolve(items, dict) {
   return items.map((it, i) => {
     const typed = normZy(it.typed);
-    const base = { ...it, typedNorm: typed, readings: null, use: typed, status: 'none', note: '', suggest: '' };
+    const base = { ...it, typedNorm: typed, readings: null, use: typed, status: 'none', note: '', suggest: '', info: null };
     if (!dict) return base;
+    base.info = dict.info(it.ch);
     const rs = dict.readings(it.ch);
     if (!rs) return { ...base, status: 'bad', note: '《國語小字典》查無此字，可能是簡體字、異體字或錯字。' };
     base.readings = rs;
@@ -602,10 +644,13 @@ function readOpts() {
     stroke: STROKE_ORDER ? document.querySelector('input[name="stroke"]:checked').value : 'none',
     zhuyin: $('zhuyin').checked,
     color: document.querySelector('input[name="color"]:checked').value,
+    tpl: document.querySelector('input[name="tpl"]:checked').value,
+    parts: BOOK_PARTS.filter(id => $('b-' + id).checked),
   };
 }
 
 function plan(o, items) {
+  if (o.tpl === 'book') return planBook(o, items);
   const strip = o.zhuyin ? o.cell * 0.34 : 0;
   const unitW = o.cell + strip;
   const areaW = PAGE.w - PAGE.m * 2;
@@ -664,8 +709,8 @@ function drawUnit(ctx, x, y, c, strip, color) {
   ctx.setLineDash([]);
 }
 
-function drawChar(ctx, ch, x, y, c, ink) {
-  ctx.font = `${c * 0.8}px ${KAI}`;
+function drawChar(ctx, ch, x, y, c, ink, font = KAI) {
+  ctx.font = `${c * 0.8}px ${font}`;
   ctx.fillStyle = ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
@@ -731,6 +776,7 @@ function traceLimit(o, g) {
 }
 
 function drawPage(ctx, o, g, pageIdx, s) {
+  if (g.book) return drawBookPage(ctx, o, g, pageIdx, s);
   ctx.save();
   ctx.scale(s, s);
   ctx.fillStyle = '#ffffff';
@@ -771,6 +817,197 @@ function drawPage(ctx, o, g, pageIdx, s) {
   ctx.restore();
 }
 
+// ---- 生字簿版型（參照市售國語生字簿）----
+// 每個字佔一欄，由上而下：生字、部首與總筆畫、筆順展示、硬筆字、描寫練習 3 列、生字練習 2 列，最右邊一欄是區塊名稱。
+// h 是區塊高度，以「一格」為單位，比例取自範例頁。
+const BOOK = [
+  { id: 'head', h: 1, label: '生字', zy: ['ㄕㄥ', 'ㄗˋ'] },
+  { id: 'radical', h: 0.7 },
+  { id: 'order', h: 2.7, label: '筆順', zy: ['ㄅㄧˇ', 'ㄕㄨㄣˋ'] },
+  { id: 'pen', h: 1, label: '硬筆字', zy: ['ㄧㄥˋ', 'ㄅㄧˇ', 'ㄗˋ'] },
+  { id: 'trace', h: 1, rows: 3, label: '描寫練習', zy: ['ㄇㄧㄠˊ', 'ㄒㄧㄝˇ', 'ㄌㄧㄢˋ', 'ㄒㄧˊ'] },
+  { id: 'practice', h: 1, rows: 2, label: '生字練習', zy: ['ㄕㄥ', 'ㄗˋ', 'ㄌㄧㄢˋ', 'ㄒㄧˊ'] },
+];
+const BOOK_PARTS = ['radical', 'order', 'pen', 'trace', 'practice'];
+const BOOK_LABEL_W = 0.62;   // 區塊名稱欄寬（格）
+const BOOK_MIN_COLS = 5;     // 每頁至少 5 個字，區塊少時格子放大到這個上限為止
+
+function planBook(o, items) {
+  const areaW = PAGE.w - PAGE.m * 2;
+  const areaH = PAGE.h - PAGE.m * 2 - PAGE.head - PAGE.foot;
+  const stripK = o.zhuyin ? 0.3 : 0;
+  const secs = BOOK.filter(b => b.id === 'head' || o.parts.includes(b.id));
+  const units = secs.reduce((a, b) => a + b.h * (b.rows || 1), 0);
+  const cell = Math.min(areaH / units, areaW / (BOOK_MIN_COLS * (1 + stripK) + BOOK_LABEL_W));
+  const g = { book: true, cell, strip: cell * stripK, colW: cell * (1 + stripK), labelW: cell * BOOK_LABEL_W, secs };
+  g.cols = Math.floor((areaW - g.labelW) / g.colW);
+  g.gw = g.cols * g.colW + g.labelW;
+  g.gh = units * cell;
+  g.x0 = PAGE.m + (areaW - g.gw) / 2;
+  g.y0 = PAGE.m + PAGE.head;
+
+  // 筆順小格：全份同一個大小，由這次筆畫最多的字決定；由上而下排，排滿再換到右邊一行
+  const order = secs.find(b => b.id === 'order');
+  if (order) {
+    const maxS = Math.max(1, ...items.map(r => strokeOf(r.ch)?.length || 0));
+    const H = order.h * cell - 2;
+    let b = cell * 0.36;
+    while (b > 2 && Math.floor(H / b) * Math.floor((g.colW - 1) / b) < maxS) b -= 0.2;
+    g.b = b;
+    g.stepRows = Math.max(1, Math.floor(H / b));
+  }
+
+  const pages = [];
+  for (let i = 0; i < items.length; i += g.cols) pages.push(items.slice(i, i + g.cols));
+  if (!pages.length) pages.push([]);
+  g.pages = pages;
+  g.count = items.length;
+  return g;
+}
+
+// 有筆順資料的字用筆順外框畫（教育部標準字形、離線也一致），沒有的才用字型
+function drawGlyph(ctx, ch, x, y, c, ink) {
+  const strokes = strokeOf(ch);
+  if (strokes) drawStrokes(ctx, strokes, x, y, c, strokes.length, ink);
+  else drawChar(ctx, ch, x, y, c, ink);
+}
+
+// 硬筆字型（霞鶩文楷《國語小字典》字子集，只有網站與離線版有）。
+// 字型的每個分檔各管一段字碼，該字的分檔已載入才用字型畫，否則改用筆順外框，避免畫成系統字型。
+const PEN = '"Shengzi Pen"';
+let penFaces = null;
+function penFace(ch) {
+  if (!penFaces) {
+    penFaces = new Map();
+    for (const f of document.fonts || []) {
+      if (f.family.replace(/"/g, '') !== 'Shengzi Pen') continue;
+      for (const r of f.unicodeRange.split(',')) {
+        const [a, b = a] = r.trim().slice(2).split('-').map(h => parseInt(h, 16));
+        for (let cp = a; cp <= b; cp++) penFaces.set(cp, f);
+      }
+    }
+  }
+  return penFaces.get(ch.codePointAt(0));
+}
+
+function drawPen(ctx, ch, x, y, c, ink) {
+  if (penFace(ch)?.status === 'loaded') drawChar(ctx, ch, x, y, c, ink, PEN);
+  else drawGlyph(ctx, ch, x, y, c, ink);
+}
+
+// 直排的區塊名稱，每個字右邊附小注音
+function drawLabel(ctx, text, zys, x, y, w, h, c, ink) {
+  const chars = [...text];
+  const fs = Math.min(w / 1.7, (h * 0.86) / chars.length, c * 0.27);
+  const gap = Math.min(h / chars.length, fs * 1.9);
+  const top = y + h / 2 - (gap * chars.length) / 2 + gap / 2;
+  const cx = x + w / 2 - fs * 0.3;
+  chars.forEach((ch, i) => {
+    ctx.font = `700 ${fs}px ${KAI}`;
+    ctx.fillStyle = ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ch, cx, top + i * gap);
+    if (zys?.[i]) drawZhuyin(ctx, zys[i], cx - fs / 2, top + i * gap - fs / 2, fs, fs * 0.6, ink);
+  });
+}
+
+function drawBookPage(ctx, o, g, pageIdx, s) {
+  ctx.save();
+  ctx.scale(s, s);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, PAGE.w, PAGE.h);
+  drawHeader(ctx, o, pageIdx + 1, g.pages.length);
+
+  const color = GRID_COLORS[o.color];
+  const items = g.pages[pageIdx];
+  const c = g.cell;
+  const lx = g.x0 + g.cols * g.colW;
+  let y = g.y0;
+  for (const sec of g.secs) {
+    const rows = sec.rows || 1;
+    const H = sec.h * c * rows;
+    for (let col = 0; col < g.cols; col++) {
+      const x = g.x0 + col * g.colW;
+      const it = items[col];
+      const strokes = it ? strokeOf(it.ch) : null;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 0.3;
+      ctx.setLineDash([]);
+      if (sec.id === 'head') {
+        ctx.strokeRect(x, y, c, c);
+        if (g.strip) ctx.strokeRect(x + c, y, g.strip, c);
+        if (!it) continue;
+        drawGlyph(ctx, it.ch, x, y, c, MODEL_INK);
+        if (g.strip && it.use) drawZhuyin(ctx, it.use, x, y, c, g.strip, MODEL_INK);
+      } else if (sec.id === 'radical') {
+        const half = g.colW / 2;
+        ctx.strokeRect(x, y, half, H);
+        ctx.strokeRect(x + half, y, half, H);
+        const total = it ? it.info?.total || strokes?.length : 0;
+        ctx.fillStyle = ORDER_INK;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (total) {
+          ctx.font = `700 ${H * 0.42}px ${NUM_FONT}`;
+          ctx.fillText(String(total), x + half / 2, y + H / 2);
+        }
+        if (it?.info) {
+          const zw = o.zhuyin && it.info.radZy ? half * 0.28 : 0;
+          const fs = Math.min(H * 0.62, (half - zw) * 0.9);
+          const rx = x + half + (half - fs - zw) / 2;
+          drawGlyph(ctx, it.info.rad, rx, y + (H - fs) / 2, fs, ORDER_INK);
+          if (zw) drawZhuyin(ctx, it.info.radZy, rx, y + (H - fs) / 2, fs, zw, ORDER_INK);
+        }
+      } else if (sec.id === 'order') {
+        ctx.strokeRect(x, y, g.colW, H);
+        if (!strokes) continue;
+        const used = Math.ceil(strokes.length / g.stepRows);
+        const sx = x + (g.colW - used * g.b) / 2;
+        strokes.forEach((_, i) => {
+          const px = sx + Math.floor(i / g.stepRows) * g.b;
+          const py = y + 1 + (i % g.stepRows) * g.b;
+          drawStrokes(ctx, strokes, px, py, g.b, i + 1, MODEL_INK, ORDER_INK);
+        });
+      } else {
+        // 硬筆字、描寫、練習：田字格。硬筆字與描寫用硬筆字型
+        for (let r = 0; r < rows; r++) {
+          const ry = y + r * c;
+          drawUnit(ctx, x, ry, c, g.strip, color);
+          if (!it || sec.id === 'practice') continue;
+          const ink = sec.id === 'pen' ? MODEL_INK : TRACE_INK;
+          drawPen(ctx, it.ch, x, ry, c, ink);
+          if (g.strip && it.use) drawZhuyin(ctx, it.use, x, ry, c, g.strip, ink);
+        }
+      }
+    }
+    // 區塊名稱欄
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.3;
+    ctx.strokeRect(lx, y, g.labelW, H);
+    if (sec.id === 'radical') {
+      const w = g.labelW / 2;
+      ctx.beginPath(); ctx.moveTo(lx + w, y); ctx.lineTo(lx + w, y + H); ctx.stroke();
+      drawLabel(ctx, '總筆畫', ['ㄗㄨㄥˇ', 'ㄅㄧˇ', 'ㄏㄨㄚˋ'], lx, y, w, H, c, color);
+      drawLabel(ctx, '部首', ['ㄅㄨˋ', 'ㄕㄡˇ'], lx + w, y, w, H, c, color);
+    } else {
+      drawLabel(ctx, sec.label, sec.zy, lx, y, g.labelW, H, c, color);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(g.x0, y); ctx.lineTo(g.x0 + g.gw, y); ctx.stroke();
+    y += H;
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(g.x0, g.y0, g.gw, g.gh);
+  ctx.restore();
+}
+
+const TPL_HINT = {
+  grid: '每個字一行，第一格範字，後面描紅與空格。',
+  book: '每個字一欄，由上而下：生字、部首筆畫、筆順、硬筆字、描寫與練習，可勾選要包含的區塊。',
+};
 const TMODE_HINT = {
   custom: '第一格範字，後面依格數描紅，其餘空白。',
   half: '前半段是範字加描紅，後半段只有田字格。',
@@ -891,11 +1128,16 @@ function applyAll() {
 function renderPreview() {
   const o = readOpts();
   resolved = resolve(parse(o.text), DICT);
-  if (!strokeWait && resolved.some(r => strokeOf(r.ch) === undefined)) {
-    strokeWait = loadStrokes(resolved.map(r => r.ch)).finally(() => { strokeWait = null; renderPreview(); });
+  if (!strokeWait && resolved.some(r => strokeOf(r.ch) === undefined || (r.info && strokeOf(r.info.rad) === undefined))) {
+    strokeWait = loadStrokes(resolved.flatMap(r => r.info ? [r.ch, r.info.rad] : [r.ch])).finally(() => { strokeWait = null; renderPreview(); });
   }
   const g = plan(o, resolved);
-  $('trace-field').hidden = o.traceMode !== 'custom';
+  const book = o.tpl === 'book';
+  $('tpl-hint').textContent = TPL_HINT[o.tpl];
+  $('book-field').hidden = !book;
+  for (const id of ['dir-field', 'size-row', 'tmode-field']) $(id).hidden = book;
+  $('stroke-field').hidden = !STROKE_ORDER || book;
+  $('trace-field').hidden = book || o.traceMode !== 'custom';
   $('tmode-hint').textContent = TMODE_HINT[o.traceMode];
   $('stroke-hint').textContent = strokeFailed ? '部分筆順資料沒有載入，那些字改用字型顯示。請重新整理頁面再試。' : STROKE_HINT[o.stroke];
   renderCheck();
@@ -915,9 +1157,9 @@ function renderPreview() {
     host.append(wrap);
   });
 
-  const per = o.vertical ? `每頁 ${g.lanes} 行 × ${g.len} 格` : `每頁 ${g.lanes} 列 × ${g.len} 格`;
+  const per = g.book ? `每頁 ${g.cols} 個字` : o.vertical ? `每頁 ${g.lanes} 行 × ${g.len} 格` : `每頁 ${g.lanes} 列 × ${g.len} 格`;
   const todo = resolved.filter(r => r.status !== 'ok' && r.status !== 'none').length;
-  const noStroke = STROKE_ORDER ? resolved.filter(r => strokeOf(r.ch) === null).length : 0;
+  const noStroke = STROKE_ORDER || (book && o.parts.includes('order')) ? resolved.filter(r => strokeOf(r.ch) === null).length : 0;
   const chips = g.count
     ? [`${g.count} 個字`, `${g.pages.length} 頁`, per, ...(todo ? [`${todo} 個字待確認注音`] : []), ...(noStroke ? [`${noStroke} 個字沒有筆順資料`] : [])]
     : ['尚未輸入生字，下方是空白練習頁', per];
@@ -927,8 +1169,9 @@ function renderPreview() {
 
 async function ensureFonts() {
   const o = readOpts();
-  const text = o.text + o.title + '國姓名日期第頁生字練習ˊˇˋ˙' + resolved.map(r => r.use).join('');
+  const text = o.text + o.title + '國姓名日期第頁生字練習部首總筆畫順硬描寫ˊˇˋ˙' + resolved.map(r => (r.use || '') + (r.info?.rad || '')).join('');
   try { await document.fonts.load(`40px "LXGW WenKai TC"`, text); } catch (e) {}
+  if (o.tpl === 'book') try { await document.fonts.load(`40px ${PEN}`, o.text); } catch (e) {}
 }
 
 let timer = 0;
@@ -957,6 +1200,8 @@ function restore() {
   const sk = $('k-' + (o.stroke || 'both')); if (sk) sk.checked = true;
   $('zhuyin').checked = o.zhuyin;
   const c = $('c-' + o.color); if (c) c.checked = true;
+  $(o.tpl === 'book' ? 'tpl-book' : 'tpl-grid').checked = true;
+  if (Array.isArray(o.parts)) for (const id of BOOK_PARTS) $('b-' + id).checked = o.parts.includes(id);
 }
 
 const downloadsReady = window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
@@ -971,7 +1216,7 @@ async function preparePages() {
   await ensureFonts();
   const o = readOpts();
   const items = resolve(parse(o.text), DICT);
-  await loadStrokes(items.map(r => r.ch));
+  await loadStrokes(items.flatMap(r => r.info ? [r.ch, r.info.rad] : [r.ch]));
   return { o, g: plan(o, items) };
 }
 
@@ -1354,7 +1599,6 @@ document.querySelector('.panel').addEventListener('input', schedule);
 document.querySelector('.panel').addEventListener('change', schedule);
 $('pdf').addEventListener('click', exportPdf);
 $('print').hidden = !CAN_PRINT;
-$('stroke-field').hidden = !STROKE_ORDER;
 $('print').addEventListener('click', printPages);
 $('apply-all').addEventListener('click', applyAll);
 $('tabs').addEventListener('click', e => {
