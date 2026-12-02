@@ -192,6 +192,7 @@ textarea:focus-visible, input:focus-visible, select:focus-visible, button:focus-
 .seg label:has(input:checked) { background: var(--accent-soft); color: var(--ink); font-weight: 700; }
 .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
 .check { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; }
+.pen-row { margin-top: 10px; gap: 8px; justify-content: flex-start; }
 .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 .check input { width: 17px; height: 17px; accent-color: var(--accent); }
 .btn {
@@ -356,6 +357,12 @@ dialog.practice::backdrop { background: rgba(0, 0, 0, 0.45); }
           <label class="check"><input type="checkbox" id="b-trace" checked>描寫練習（3 列）</label>
           <label class="check"><input type="checkbox" id="b-practice" checked>生字練習（2 列）</label>
         </div>
+        <div class="label-row pen-row">
+          <span class="label">自訂硬筆字型</span>
+          <label class="btn-line">選擇字型檔<input type="file" id="pen-file" accept=".otf,.ttf,font/otf,font/ttf" hidden></label>
+          <button class="btn-line" id="pen-clear" type="button" hidden>移除</button>
+        </div>
+        <p class="hint" id="pen-msg"></p>
       </div>
 
       <div class="field" id="dir-field">
@@ -1023,8 +1030,104 @@ function penFace(ch) {
   return penFaces.get(ch.codePointAt(0));
 }
 
+// 自訂硬筆字型：使用者從自己裝置選的 .otf／.ttf，只存在這台裝置的瀏覽器（IndexedDB），不會上傳。
+// 字型有收錄的字優先用它，其餘照舊。
+const CUSTOM_PEN = '"Shengzi Pen Custom"';
+let customPen = null; // { name, cps: Set<字碼> }
+let penErr = '';
+
+// 讀 sfnt 的 cmap（格式 4、12），回傳字型收錄的字碼
+function fontCodepoints(buf) {
+  const v = new DataView(buf), cps = new Set();
+  let cmap = -1;
+  for (let i = 0, n = v.getUint16(4); i < n; i++) {
+    const r = 12 + i * 16;
+    if (v.getUint32(r) === 0x636d6170) cmap = v.getUint32(r + 8);
+  }
+  if (cmap < 0) throw new Error('no cmap');
+  for (let i = 0, n = v.getUint16(cmap + 2); i < n; i++) {
+    const t = cmap + v.getUint32(cmap + 4 + i * 8 + 4), fmt = v.getUint16(t);
+    if (fmt === 12) {
+      for (let g = 0, ng = v.getUint32(t + 12); g < ng; g++) {
+        const o = t + 16 + g * 12;
+        for (let c = v.getUint32(o); c <= v.getUint32(o + 4); c++) cps.add(c);
+      }
+    } else if (fmt === 4) {
+      const seg = v.getUint16(t + 6) / 2, ends = t + 14, starts = ends + seg * 2 + 2, deltas = starts + seg * 2, ros = deltas + seg * 2;
+      for (let k = 0; k < seg; k++) {
+        const end = v.getUint16(ends + k * 2), start = v.getUint16(starts + k * 2), delta = v.getUint16(deltas + k * 2), ro = v.getUint16(ros + k * 2);
+        for (let c = start; c <= end && c !== 0xffff; c++) {
+          let g = ro ? v.getUint16(ros + k * 2 + ro + (c - start) * 2) : c;
+          if (g) g = (g + delta) & 0xffff;
+          if (g) cps.add(c);
+        }
+      }
+    }
+  }
+  return cps;
+}
+
+async function useCustomPen(buf, name) {
+  const cps = fontCodepoints(buf);
+  const face = new FontFace(CUSTOM_PEN.replace(/"/g, ''), buf);
+  await face.load();
+  document.fonts.add(face);
+  customPen = { name, cps };
+}
+
+function penDB(mode, fn) {
+  return new Promise((ok, fail) => {
+    const req = indexedDB.open('shengzi', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('files');
+    req.onerror = () => fail(req.error);
+    req.onsuccess = () => {
+      const tx = req.result.transaction('files', mode), r = fn(tx.objectStore('files'));
+      tx.oncomplete = () => ok(r.result);
+      tx.onerror = () => fail(tx.error);
+    };
+  });
+}
+
+function penMsg() {
+  const used = customPen ? resolved.filter(r => customPen.cps.has(r.ch.codePointAt(0))).length : 0;
+  $('pen-msg').textContent = penErr ? `無法使用：${penErr}。` : customPen
+    ? `已載入「${customPen.name}」，收錄 ${customPen.cps.size} 字；這次的生字有 ${used}／${resolved.length} 字使用它，其餘照舊。字型只存在這台裝置。`
+    : '可選擇自己的 .otf／.ttf 字型檔，硬筆字與描寫列會優先使用它。字型只存在這台裝置，不會上傳。';
+  $('pen-clear').hidden = !customPen;
+}
+
+async function pickPen(e) {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  penErr = '';
+  try {
+    const buf = await f.arrayBuffer();
+    await useCustomPen(buf, f.name);
+    try { await penDB('readwrite', s => s.put({ name: f.name, buf }, 'pen')); } catch (err) {}
+  } catch (err) {
+    penErr = '檔案不是可用的 .otf／.ttf 字型';
+  }
+  renderPreview();
+}
+
+async function clearPen() {
+  customPen = null;
+  penErr = '';
+  try { await penDB('readwrite', s => s.delete('pen')); } catch (err) {}
+  renderPreview();
+}
+
+async function restorePen() {
+  try {
+    const rec = await penDB('readonly', s => s.get('pen'));
+    if (rec) { await useCustomPen(rec.buf, rec.name); renderPreview(); }
+  } catch (err) {}
+}
+
 function drawPen(ctx, ch, x, y, c, ink) {
-  if (penFace(ch)?.status === 'loaded') drawChar(ctx, ch, x, y, c, ink, PEN);
+  if (customPen?.cps.has(ch.codePointAt(0))) drawChar(ctx, ch, x, y, c, ink, CUSTOM_PEN);
+  else if (penFace(ch)?.status === 'loaded') drawChar(ctx, ch, x, y, c, ink, PEN);
   else drawGlyph(ctx, ch, x, y, c, ink);
 }
 
@@ -1303,6 +1406,7 @@ function renderPreview() {
   $('tmode-hint').textContent = TMODE_HINT[o.traceMode];
   $('stroke-hint').textContent = strokeFailed ? '部分筆順資料沒有載入，那些字改用字型顯示。請重新整理頁面再試。' : STROKE_HINT[o.stroke];
   renderCheck();
+  penMsg();
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const s = 3.4 * dpr;
@@ -1758,6 +1862,9 @@ window.addEventListener('resize', () => { if ($('practice').open) prFit(); });
 
 restore();
 initLessons();
+restorePen();
+$('pen-file').addEventListener('change', pickPen);
+$('pen-clear').addEventListener('click', clearPen);
 document.querySelector('.panel').addEventListener('input', schedule);
 document.querySelector('.panel').addEventListener('change', schedule);
 $('pdf').addEventListener('click', exportPdf);
