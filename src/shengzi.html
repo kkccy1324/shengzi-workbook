@@ -63,6 +63,7 @@ header p { margin: 4px 0 0; color: var(--muted); max-width: 62ch; }
 textarea, input[type="text"], input[type="number"], select {
   font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%;
 }
+#lesson { margin-bottom: 8px; }
 textarea { font-family: var(--font-display); font-size: 20px; line-height: 1.5; min-height: 120px; resize: vertical; }
 textarea:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible, .seg label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -193,6 +194,7 @@ dialog.practice::backdrop { background: rgba(0, 0, 0, 0.45); }
     <aside class="panel">
       <div class="field">
         <label class="label" for="chars">生字</label>
+        <select id="lesson" aria-label="從課本載入生字"></select>
         <textarea id="chars" spellcheck="false"></textarea>
         <p class="hint">只打國字就好，注音會自動帶入。連著打的字（如「長大」）會當成詞語判斷多音字讀音。也可以自己在字後面加注音，例如「長ㄓㄤˇ」。</p>
       </div>
@@ -353,6 +355,19 @@ const TRACE_INK = '#bfc3c1';
 const KAI = '"LXGW WenKai TC","BiauKai","DFKai-SB","KaiTi",serif';
 const SAMPLE = '我們 上學\n天 好 花 開\n長大';
 const STORE_KEY = 'shengzi-v1';
+// 課本各課生字，依課本生字欄順序。注音照課本，只在字典判讀會不同時才寫出
+// 來源：臺北市教育局《語文萬花筒》硬筆書法簿 115 學年 南一版 一上 甲本（單數課）、乙本（雙數課）
+const LESSONS = [
+  { group: '南一版 一年級上學期', items: [
+    ['甲本', '第一課 小船', '小 上ㄕㄤˋ 走 左 右 向 魚 也 來 加'],
+    ['乙本', '第二課 印手印', '開 出 招 車ㄔㄜ 子˙ㄗ 地ㄉㄧˋ 花 朵 在 笑'],
+    ['甲本', '第三課 吹泡泡', '泡ㄆㄠˋ 玩 大ㄉㄚˋ 起 好ㄏㄠˇ 多 我 的˙ㄉㄜ 你 抱'],
+    ['乙本', '第四課 你好', '爸 到 青 叫 下 那 和ㄏㄢˋ 要ㄧㄠˋ 他 朋 友'],
+    ['甲本', '第五課 外星人', '外 住 個ㄍㄜˋ 們˙ㄇㄣ 這 裡 有ㄧㄡˇ 沒ㄇㄟˊ 是 什ㄕㄣˊ 麼˙ㄇㄜ'],
+    ['乙本', '第六課 小金魚', '金 說ㄕㄨㄛ 句ㄐㄩˋ 話 兩 都ㄉㄡ 悄 尾 巴 滿 紅ㄏㄨㄥˊ'],
+    ['甲本', '第七課 紅紅的春', '春 貼 呢˙ㄋㄜ 了˙ㄌㄜ 請 天 家 把ㄅㄚˇ 不 房 福'],
+  ] },
+];
 const LOOKUP_URL = 'https://dict.concised.moe.edu.tw/search.jsp?md=1&word=';
 const ORDER_INK = '#d0342c';
 const DONE_INK = '#a6a6a6';
@@ -1104,8 +1119,37 @@ function renderDetail() {
   box.replaceChildren(...parts);
 }
 
+function initLessons() {
+  const sel = $('lesson');
+  sel.append(new Option('從課本載入生字……', ''));
+  LESSONS.forEach((g, gi) => {
+    const og = document.createElement('optgroup');
+    og.label = g.group;
+    g.items.forEach(([book, name], i) => og.append(new Option(`${name}（${book}）`, `${gi}-${i}`)));
+    sel.append(og);
+  });
+  sel.addEventListener('input', () => {
+    if (!sel.value) return;
+    const [gi, i] = sel.value.split('-').map(Number);
+    const [, name, text] = LESSONS[gi].items[i];
+    $('chars').value = text;
+    $('title').value = name;
+  });
+  $('chars').addEventListener('input', syncLesson);
+  syncLesson();
+}
+
+// 生字和某一課完全相同時，選單顯示那一課；改過就回到提示文字
+function syncLesson() {
+  const t = $('chars').value;
+  let v = '';
+  LESSONS.forEach((g, gi) => g.items.forEach((it, i) => { if (it[2] === t) v = `${gi}-${i}`; }));
+  $('lesson').value = v;
+}
+
 function setText(text) {
   $('chars').value = text;
+  syncLesson();
   schedule();
 }
 
@@ -1595,6 +1639,7 @@ $('practice').addEventListener('close', () => { ++pr.token; });
 window.addEventListener('resize', () => { if ($('practice').open) prFit(); });
 
 restore();
+initLessons();
 document.querySelector('.panel').addEventListener('input', schedule);
 document.querySelector('.panel').addEventListener('change', schedule);
 $('pdf').addEventListener('click', exportPdf);
