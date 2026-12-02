@@ -27,6 +27,15 @@ def serve():
 
 async def check_page(pg, errs, label):
     await pg.wait_for_function("typeof dictState !== 'undefined' && dictState !== 'loading'", timeout=30000)
+    # 課本課次選單：每一課選了之後，每個生字的注音都要是「確認」狀態
+    lessons_ok = True
+    for v in await pg.locator('#lesson option:not([value=""])').evaluate_all('os => os.map(o => o.value)'):
+        await pg.locator('#lesson').select_option(v)
+        await pg.wait_for_timeout(400)
+        bad = await pg.evaluate("resolved.filter(r => r.status !== 'ok').map(r => r.ch).join('')")
+        lessons_ok = lessons_ok and not bad
+        if bad:
+            print(f'  lesson {v}: {bad}')
     await pg.locator('#chars').fill('我們 上學 風雨 樂')
     await pg.wait_for_timeout(1500)
     state = await pg.evaluate('dictState')
@@ -38,8 +47,8 @@ async def check_page(pg, errs, label):
     # 不按「直接列印」、直接用瀏覽器列印（等同 Ctrl+P），每一頁練習頁都要印出來
     pages = int(re.search(r'(\d+) 頁', status).group(1))
     printed = len(re.findall(rb'/Type\s*/Page\b', await pg.pdf(prefer_css_page_size=True)))
-    ok = state == 'ready' and chips == 7 and size > 10000 and printed == pages and not errs
-    print(f'[{"OK" if ok else "FAIL"}] {label}: dict={state} chars={chips} pdf={size}B print={printed}/{pages}頁 status={status} errors={errs}')
+    ok = state == 'ready' and chips == 7 and size > 10000 and printed == pages and lessons_ok and not errs
+    print(f'[{"OK" if ok else "FAIL"}] {label}: dict={state} 課次={"OK" if lessons_ok else "FAIL"} chars={chips} pdf={size}B print={printed}/{pages}頁 status={status} errors={errs}')
 
     # 生字簿版型：7 個字每頁 5 字 → 2 頁；部首與筆畫要從字典讀到（「學」16 畫、部首「子」）
     await pg.locator('label:has(#tpl-book)').click()
