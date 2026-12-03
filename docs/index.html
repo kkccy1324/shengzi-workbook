@@ -1139,7 +1139,7 @@ function drawCustomPen(ctx, ch, x, y, c, ink) {
 }
 
 // 芫荽只有一種粗細，比手寫字粗：先畫在暫存畫布，再沿字的外緣削掉一圈（PEN_THIN，格寬比例）
-const PEN_THIN = 0.012;
+const PEN_THIN = 0.008;
 function drawThinPen(ctx, ch, x, y, c, ink) {
   const k = ctx.getTransform().a, px = Math.ceil(c * k);
   const off = document.createElement('canvas');
