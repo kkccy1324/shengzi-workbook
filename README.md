@@ -82,7 +82,8 @@ python3 tools/build.py   # 修改 src/shengzi.html 後執行
 |---|---|---|
 | 注音與例詞 | 教育部《國語小字典》開放資料（2026-09-29 版），[辭典公眾授權網](https://language.moe.gov.tw/001/Upload/Files/site_content/M0001/respub/index.html) | [CC BY-ND 3.0 TW](https://creativecommons.org/licenses/by-nd/3.0/tw/) |
 | 筆順 | [g0v/zh-stroke-data](https://github.com/g0v/zh-stroke-data)，取自教育部常用國字標準字體筆順學習網 | CC0 |
-| 注音與硬筆字字型 | [霞鶩文楷 TC（LXGW WenKai TC）](https://github.com/lxgw/LxgwWenkaiTC) | SIL Open Font License 1.1 |
+| 注音與頁首字型 | [霞鶩文楷 TC（LXGW WenKai TC）](https://github.com/lxgw/LxgwWenkaiTC) | SIL Open Font License 1.1 |
+| 硬筆字字型 | [芫荽 Iansui](https://github.com/ButTaiwan/iansui) | SIL Open Font License 1.1 |
 | 課次生字表 | 依臺北市教育局《語文萬花筒》硬筆書法簿（115 學年南一版一上甲本、乙本）各課生字欄人工整理，只收字與讀音 | 事實資料，未收錄書中圖文 |
 | PDF 產生 | [jsPDF](https://github.com/parallax/jsPDF) 2.5.1 | MIT |
 
