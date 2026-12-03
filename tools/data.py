@@ -9,7 +9,7 @@ Outputs:
                           Each stroke: [outline path, start x, start y, [x0, y0, x1, y1, …] track]
                           in a 1024 × 1024 box; the track is the pen route used for animation and checking.
   src/zhuyin-font.css     LXGW WenKai TC subset for bopomofo and fixed header text
-  docs/fonts/pen-*.woff2  LXGW WenKai TC subset for the dictionary characters (硬筆字 rows of the 生字簿 layout),
+  docs/fonts/pen-*.woff2  Iansui (芫荽) subset for the dictionary characters (硬筆字 rows of the 生字簿 layout),
   src/pen-font.css        split like the upstream package so a page only downloads the pieces it uses
 """
 import base64, glob, io, json, os, re, subprocess, tarfile, tempfile, zipfile
@@ -22,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DICT_ZIP = os.path.join(ROOT, 'docs', 'data', 'dict_mini_2019_20260929.zip')
 STROKE_PKG = 'zh-stroke-data@0.0.75'
 FONT_PKG = 'lxgw-wenkai-tc-webfont@1.2.0'
+PEN_PKG = '@fontsource/iansui@5.3.1'  # 芫荽 Iansui 1.012（OFL 1.1），依教育部標準字形調整的硬筆字
 SHARDS = 200
 FONT_TEXT = '姓名日期家長簽名第頁國語生字練習產生器部首總筆畫順硬描寫0123456789/ '
 
@@ -98,7 +99,7 @@ def build_font(tmp):
 
 
 def build_pen_font(chars, tmp):
-    tgz = npm_pack(FONT_PKG, tmp)
+    tgz = npm_pack(PEN_PKG, tmp)
     need = set(map(ord, chars))
     out = os.path.join(ROOT, 'docs', 'fonts')
     os.makedirs(out, exist_ok=True)
@@ -107,7 +108,7 @@ def build_pen_font(chars, tmp):
     faces = []
     with tarfile.open(tgz) as tar:
         for m in sorted(tar.getmembers(), key=lambda m: m.name):
-            hit = re.fullmatch(r'package/files/lxgwwenkaitc-regular-subset-(\d+)\.woff2', m.name)
+            hit = re.fullmatch(r'package/files/iansui-(\d+)-400-normal\.woff2', m.name)
             if not hit:
                 continue
             font = TTFont(io.BytesIO(tar.extractfile(m).read()))

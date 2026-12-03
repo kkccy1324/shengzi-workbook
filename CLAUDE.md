@@ -26,7 +26,7 @@
 ```
 src/shengzi.html        唯一的頁面原始碼。功能修改都在這裡
 src/zhuyin-font.css     霞鶩文楷 TC 子集（注音符號＋頁首固定字），由 tools/data.py 產生
-src/pen-font.css        硬筆字型（霞鶩文楷《國語小字典》字子集）的 @font-face，指向 docs/fonts/pen-*.woff2
+src/pen-font.css        硬筆字型（芫荽 Iansui《國語小字典》字子集）的 @font-face，指向 docs/fonts/pen-*.woff2
 tools/data.py           產生 docs/strokes/、docs/fonts/、src/zhuyin-font.css、src/pen-font.css（需 npm）
 tools/build.py          由 src/ 組出 docs/index.html、docs/sw.js、docs/shengzi-offline.zip
 tools/check.py          端到端測試：網站連線、網站斷網（service worker）、單一檔離線版
@@ -72,7 +72,8 @@ python3 tools/check.py      # 3. 三項測試都要 [OK]（需要 Chrome；路�
 9. **兩種版型**：「田字格練習簿」（原本的，每字一行）與「生字簿（範例式）」（參照市售國語生字簿，每字一欄）。生字簿由上而下：生字＋注音、部首＋總筆畫、筆順展示（逐筆累加、新筆畫紅色）、硬筆字、描寫練習 3 列、生字練習 2 列，最右一欄是附注音的區塊名稱。除生字列外各區塊可勾選；區塊高度比例在 `BOOK` 常數，取自範例照片。
    - 部首與總筆畫讀《國語小字典》原檔的「部首」「總筆畫數」欄（4,311 字全有）。部首是字典寫法（「你」→「人」、「這」→「辵」）。部首讀音取字典該字最常見讀音，字典沒收或讀音不對的部首寫在 `RADICAL_ZY`。
    - 筆順展示與 `STROKE_ORDER` 開關無關（使用者明確要求這個版型要有筆順）。
-   - 硬筆字與描寫列用硬筆字型 `"Shengzi Pen"`（霞鶩文楷 TC 的《國語小字典》字子集，涵蓋 4,228／4,311 字，使用者 2026-11-30 選定）。網站與 PWA 從 `docs/fonts/` 載入並由 service worker 快取；單一檔離線版內嵌成 data URI（約多 2.4 MB）。`penFace()` 依字型的 unicode-range 判斷該字的分檔是否已載入，沒有就改用筆順外框，避免畫成系統字型。claude.ai 版沒有這些檔案，一律用筆順外框。
+   - 硬筆字與描寫列用硬筆字型 `"Shengzi Pen"`（芫荽 Iansui 的《國語小字典》字子集，涵蓋 4,310／4,311 字，缺「蜋」。2026-12-03 使用者要求由霞鶩文楷改為芫荽：霞鶩文楷採傳承字形，約 50 字明顯不符教育部標準字形）。網站與 PWA 從 `docs/fonts/` 載入並由 service worker 快取；單一檔離線版內嵌成 data URI（約多 2.4 MB）。`penFace()` 依字型的 unicode-range 判斷該字的分檔是否已載入，沒有就改用筆順外框，避免畫成系統字型。claude.ai 版沒有這些檔案，一律用筆順外框。
+   - **自訂硬筆字型**：生字簿區塊下方可選本機 .otf／.ttf（`#pen-file`）。`fontCodepoints()` 讀字型 cmap（格式 4／12）得知收錄字，`drawPen()` 對收錄的字優先用 `"Shengzi Pen Custom"`（`drawCustomPen()` 字身框對齊格子），沒收錄的字用芫荽。芫荽比手寫字粗，`drawThinPen()` 先畫在暫存畫布再以 `destination-out` 描邊削細，量為 `PEN_THIN`（格寬比例，使用者 2026-12-03 選 0.008 ≈ 20 mm 格每側 0.16 mm；0.012 為 0.24 mm；0.016 會讓「為」的細筆斷開；0 不削）。字型存在該裝置的 IndexedDB（資料庫 `shengzi`、store `files`、key `pen`），不上傳。使用者的私人字型（課本手寫描圖，僅限個人使用）**絕對不可放進這個公開 repo**。
 10. **課本課次選單**：`LESSONS` 常數（`src/shengzi.html`），生字欄上方的 `<select id="lesson">`。選了就把該課生字寫進生字欄、標題改成課名；生字欄內容與某課完全相同時選單顯示那一課。
    - 南一版一上第一～七課，共 74 字。依臺北市教育局《語文萬花筒》硬筆書法簿 115 學年甲本（單數課）、乙本（雙數課）生字欄整理；PDF 文字都轉成外框，是看頁面圖像人工抄錄並核對。
    - 字順照生字欄由右而左。多音字附上課本注音（如「和ㄏㄢˋ」「子˙ㄗ」），避免出現待選的藍色。`tools/check.py` 會檢查每一課每個字都是綠色。
@@ -84,7 +85,8 @@ python3 tools/check.py      # 3. 三項測試都要 [OK]（需要 Chrome；路�
 |---|---|---|
 | 注音、例詞 | 教育部《國語小字典》2026-09-29 版（辭典公眾授權網） | CC BY-ND 3.0 TW，原檔不改 |
 | 筆順 | npm `zh-stroke-data@0.0.75`（g0v，取自教育部常用國字標準字體筆順學習網） | CC0 |
-| 字型 | npm `lxgw-wenkai-tc-webfont@1.2.0` | OFL 1.1 |
+| 字型（注音、頁首） | npm `lxgw-wenkai-tc-webfont@1.2.0` | OFL 1.1 |
+| 硬筆字型 | npm `@fontsource/iansui@5.3.1`（芫荽 1.012） | OFL 1.1 |
 | 課次生字表 | 臺北市教育局《語文萬花筒》115 學年南一版一上甲乙本，人工整理 | 只收字與讀音（事實資料） |
 | jsPDF | npm `jspdf@2.5.1` | MIT |
 | 本專案程式碼 | | MIT |
@@ -110,3 +112,4 @@ python3 tools/check.py      # 3. 三項測試都要 [OK]（需要 Chrome；路�
 9. 筆順動畫與互動練習（筆順資料加入完整運筆路線）
 10. 生字簿（範例式）版型：部首、總筆畫、筆順展示、硬筆字、描寫區、練習區
 11. 南一版一上課次生字下拉選單
+12. 生字簿可載入自訂硬筆字型（存在使用者裝置）；硬筆字型由霞鶩文楷改為芫荽
