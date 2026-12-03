@@ -1138,8 +1138,9 @@ function drawCustomPen(ctx, ch, x, y, c, ink) {
   ctx.fillText(ch, x + c / 2, y + (c - asc - desc) / 2 + asc);
 }
 
-// 芫荽只有一種粗細，比手寫字粗：先畫在暫存畫布，再沿字的外緣削掉一圈（PEN_THIN，格寬比例）
-const PEN_THIN = 0.008;
+// 芫荽只有一種粗細，比手寫字粗：先畫在暫存畫布，沿字的外緣削掉一圈（PEN_THIN，格寬比例），
+// 再縮小（PEN_SCALE）並調淡（PEN_ALPHA）貼回，讓粗細接近手寫字
+const PEN_THIN = 0.008, PEN_SCALE = 0.9, PEN_ALPHA = 0.8;
 function drawThinPen(ctx, ch, x, y, c, ink) {
   const k = ctx.getTransform().a, px = Math.ceil(c * k);
   const off = document.createElement('canvas');
@@ -1147,16 +1148,22 @@ function drawThinPen(ctx, ch, x, y, c, ink) {
   const o = off.getContext('2d');
   o.scale(px / c, px / c);
   const base = drawChar(o, ch, 0, 0, c, ink, PEN);
-  o.globalCompositeOperation = 'destination-out';
-  o.lineWidth = c * PEN_THIN * 2;
-  o.lineJoin = 'round';
-  o.strokeText(ch, c / 2, base);
-  ctx.drawImage(off, x, y, c, c);
+  if (PEN_THIN > 0) {
+    o.globalCompositeOperation = 'destination-out';
+    o.lineWidth = c * PEN_THIN * 2;
+    o.lineJoin = 'round';
+    o.strokeText(ch, c / 2, base);
+  }
+  const d = c * PEN_SCALE;
+  ctx.save();
+  ctx.globalAlpha = PEN_ALPHA;
+  ctx.drawImage(off, x + (c - d) / 2, y + (c - d) / 2, d, d);
+  ctx.restore();
 }
 
 function drawPen(ctx, ch, x, y, c, ink) {
   if (customPen?.cps.has(ch.codePointAt(0))) drawCustomPen(ctx, ch, x, y, c, ink);
-  else if (penFace(ch)?.status === 'loaded') (PEN_THIN > 0 ? drawThinPen : drawChar)(ctx, ch, x, y, c, ink, PEN);
+  else if (penFace(ch)?.status === 'loaded') drawThinPen(ctx, ch, x, y, c, ink);
   else drawGlyph(ctx, ch, x, y, c, ink);
 }
 
